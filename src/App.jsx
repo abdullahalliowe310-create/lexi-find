@@ -1,17 +1,16 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FaExchangeAlt,
   FaCopy,
   FaLanguage,
-  FaArrowRight
+  FaArrowRight,
+  FaSun,
+  FaMoon,
+  FaVolumeUp,
 } from "react-icons/fa";
 import "./App.css";
 
-// =====================================
-// TRANSLATOR COMPONENT
-// =====================================
-
+// TRANSLATOR
 function Translator() {
   const [text, setText] = useState("");
   const [translated, setTranslated] = useState("");
@@ -35,7 +34,7 @@ function Translator() {
     { code: "ja", name: "Japanese" },
     { code: "ko", name: "Korean" },
     { code: "ru", name: "Russian" },
-    { code: "hi", name: "Hindi" }
+    { code: "hi", name: "Hindi" },
   ];
 
   const translateText = async (e) => {
@@ -58,7 +57,7 @@ function Translator() {
     try {
       const params = new URLSearchParams({
         q: text.trim(),
-        langpair: `${from}|${to}`
+        langpair: `${from}|${to}`,
       });
 
       const response = await fetch(
@@ -78,7 +77,6 @@ function Translator() {
       }
 
       setTranslated(data.responseData.translatedText);
-
     } catch (err) {
       setError(err.message);
     } finally {
@@ -110,39 +108,24 @@ function Translator() {
 
   return (
     <section className="translator-page">
-
       <div className="translator-heading">
         <span className="small-label">LANGUAGE TOOLS</span>
-
-        <h1>
-          Break language barriers.
-        </h1>
-
+        <h1>Break language barriers.</h1>
         <p>
-          Translate words, sentences and phrases
-          into different languages.
+          Translate words, sentences and phrases into different languages.
         </p>
       </div>
 
-      <form
-        className="translator-card"
-        onSubmit={translateText}
-      >
-
+      <form className="translator-card" onSubmit={translateText}>
         <div className="language-selectors">
-
           <div className="language-select">
             <label>Translate from</label>
-
             <select
               value={from}
               onChange={(e) => setFrom(e.target.value)}
             >
               {languages.map((language) => (
-                <option
-                  value={language.code}
-                  key={language.code}
-                >
+                <option value={language.code} key={language.code}>
                   {language.name}
                 </option>
               ))}
@@ -160,51 +143,35 @@ function Translator() {
 
           <div className="language-select">
             <label>Translate to</label>
-
             <select
               value={to}
               onChange={(e) => setTo(e.target.value)}
             >
               {languages.map((language) => (
-                <option
-                  value={language.code}
-                  key={language.code}
-                >
+                <option value={language.code} key={language.code}>
                   {language.name}
                 </option>
               ))}
             </select>
           </div>
-
         </div>
 
         <div className="translation-boxes">
-
           <div className="translation-input">
-
             <label>Your text</label>
-
             <textarea
               placeholder="Enter the text you want to translate..."
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={500}
             />
-
-            <span>
-              {text.length}/500 characters
-            </span>
-
+            <span>{text.length}/500 characters</span>
           </div>
 
           <div className="translation-output">
-
             <label>Translation</label>
-
             <div className="translated-content">
-              {translated ? (
-                translated
-              ) : (
+              {translated || (
                 <span className="translation-placeholder">
                   Your translation will appear here...
                 </span>
@@ -221,16 +188,10 @@ function Translator() {
                 Copy translation
               </button>
             )}
-
           </div>
-
         </div>
 
-        {error && (
-          <p className="translator-error">
-            {error}
-          </p>
-        )}
+        {error && <p className="translator-error">{error}</p>}
 
         <button
           type="submit"
@@ -238,56 +199,53 @@ function Translator() {
           disabled={loading}
         >
           {loading ? "Translating..." : "Translate Text"}
-
           {!loading && <FaArrowRight />}
         </button>
-
       </form>
 
       <div className="translator-tip">
         <FaLanguage />
-
         <div>
           <strong>Language made simple</strong>
-
           <p>
-            Choose your languages and let LexiFind
-            do the translating.
+            Choose your languages and let LexiFind do the translating.
           </p>
         </div>
       </div>
-
     </section>
   );
 }
 
-
-// =====================================
-// MAIN APP COMPONENT
-// =====================================
-
+// MAIN APP
 function App() {
-
   const [word, setWord] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [history, setHistory] = useState([]);
   const [favorites, setFavorites] = useState([]);
-
   const [activePage, setActivePage] = useState("dictionary");
+
+  // Load saved theme when the app starts.
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem("lexifind-theme") || "light";
+  });
+
+  // Save theme whenever it changes.
+  useEffect(() => {
+    localStorage.setItem("lexifind-theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((current) => (current === "light" ? "dark" : "light"));
+  };
 
   const isFavorite = result
     ? favorites.includes(result.word)
     : false;
 
-
-  // =====================================
   // SEARCH FOR A WORD
-  // =====================================
-
   const searchWord = async (e, selectedWord = word) => {
-
     if (e) e.preventDefault();
 
     const search = selectedWord.trim();
@@ -303,93 +261,63 @@ function App() {
     setWord(search);
 
     try {
-
       const response = await fetch(
-        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(search)}`
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(
+          search
+        )}`
       );
 
       if (!response.ok) {
-        throw new Error(
-          "Word not found. Please try another word."
-        );
+        throw new Error("Word not found. Please try another word.");
       }
 
       const data = await response.json();
-
       setResult(data[0]);
 
-      setHistory((previousHistory) => [
-        search,
-        ...previousHistory.filter(
-          (item) =>
-            item.toLowerCase() !== search.toLowerCase()
-        )
-      ].slice(0, 8));
-
+      setHistory((previousHistory) =>
+        [
+          search,
+          ...previousHistory.filter(
+            (item) => item.toLowerCase() !== search.toLowerCase()
+          ),
+        ].slice(0, 8)
+      );
     } catch (err) {
-
       setError(err.message);
-
     } finally {
-
       setLoading(false);
-
     }
   };
 
-
-  // =====================================
   // ADD OR REMOVE FAVORITES
-  // =====================================
-
   const toggleFavorite = () => {
-
     if (!result) return;
 
     const savedWord = result.word;
 
     setFavorites((previousFavorites) =>
       previousFavorites.includes(savedWord)
-        ? previousFavorites.filter(
-            (item) => item !== savedWord
-          )
+        ? previousFavorites.filter((item) => item !== savedWord)
         : [...previousFavorites, savedWord]
     );
-
   };
 
-
-  // =====================================
-  // AUDIO PLAYBACK
-  // =====================================
-
+  // PRONUNCIATION
   const playAudio = async (audioUrl, textToSpeak) => {
-
     setError("");
 
     const speakFallback = () => {
-
       if ("speechSynthesis" in window) {
-
         window.speechSynthesis.cancel();
 
-        const speech = new SpeechSynthesisUtterance(
-          textToSpeak
-        );
-
+        const speech = new SpeechSynthesisUtterance(textToSpeak);
         speech.lang = "en-US";
         speech.rate = 0.9;
 
         window.speechSynthesis.speak(speech);
-
       } else {
-
-        setError(
-          "Audio playback is not supported by this browser."
-        );
-
+        setError("Audio playback is not supported by this browser.");
       }
-
     };
 
     if (!audioUrl) {
@@ -403,49 +331,26 @@ function App() {
 
     const audio = new Audio(url);
 
-    audio.onerror = () => {
-      speakFallback();
-    };
+    audio.onerror = speakFallback;
 
     try {
-
       await audio.play();
-
     } catch (err) {
-
       console.error("Audio playback error:", err);
       speakFallback();
-
     }
-
   };
 
-
-  // =====================================
-  // GET PRONUNCIATION AUDIO
-  // =====================================
-
   const getAudioUrl = () => {
-
     return result?.phonetics?.find(
       (item) => item.audio && item.audio.trim() !== ""
     )?.audio;
-
   };
 
-
-  // =====================================
-  // RETURN UI
-  // =====================================
-
   return (
-
-    <div className="app">
-
+    <div className={`app theme-${theme}`}>
       {/* SIDEBAR */}
-
       <aside className="sidebar">
-
         <div className="logo">
           <span>📖</span> LexiFind
         </div>
@@ -488,14 +393,12 @@ function App() {
           🏠 Home
         </button>
 
-
         <p className="menu-title">YOUR LIBRARY</p>
 
         <button
           className="menu-item"
           onClick={() => {
             setActivePage("dictionary");
-
             if (favorites.length > 0) {
               searchWord(null, favorites[0]);
             }
@@ -508,7 +411,6 @@ function App() {
           className="menu-item"
           onClick={() => {
             setActivePage("dictionary");
-
             if (history.length > 0) {
               searchWord(null, history[0]);
             }
@@ -517,65 +419,55 @@ function App() {
           🕘 Recent searches
         </button>
 
-
         <div className="sidebar-bottom">
-
           <h3>Keep learning!</h3>
-
           <p>
-            Discover new words and grow your
-            vocabulary every day.
+            Discover new words and grow your vocabulary every day.
           </p>
-
         </div>
-
       </aside>
 
-
       {/* MAIN CONTENT */}
-
       <main className="main-content">
-
-
-        {/* TOP NAVIGATION */}
-
         <header className="topbar">
-
           <div>
-
-            <p className="small-label">
-              YOUR PERSONAL DICTIONARY
-            </p>
-
+            <p className="small-label">YOUR PERSONAL DICTIONARY</p>
             <h2>
               {activePage === "dictionary"
                 ? "Explore the world of words."
                 : "Translate without limits."}
             </h2>
-
           </div>
 
-          <div className="profile">
-            <span>✦</span>
-            <span>LexiFind</span>
-          </div>
+          <div className="topbar-actions">
+            <button
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${
+                theme === "light" ? "dark" : "light"
+              } mode`}
+              title={`Switch to ${
+                theme === "light" ? "dark" : "light"
+              } mode`}
+            >
+              {theme === "light" ? <FaMoon /> : <FaSun />}
+              <span>
+                {theme === "light" ? "Dark mode" : "Light mode"}
+              </span>
+            </button>
 
+            <div className="profile">
+              <span>✦</span>
+              <span>LexiFind</span>
+            </div>
+          </div>
         </header>
 
-
         {/* DICTIONARY PAGE */}
-
         {activePage === "dictionary" && (
-
           <>
-
-            {/* HERO SECTION */}
-
             <section className="hero">
-
-              <span className="hero-tag">
-                THE SMART DICTIONARY
-              </span>
+              <span className="hero-tag">THE SMART DICTIONARY</span>
 
               <h1>
                 Find the meaning
@@ -584,18 +476,14 @@ function App() {
               </h1>
 
               <p>
-                Discover meanings, pronunciation, examples,
-                synonyms and more.
+                Discover meanings, pronunciation, examples, synonyms and
+                more.
               </p>
-
-
-              {/* SEARCH FORM */}
 
               <form
                 className="search-box"
                 onSubmit={(e) => searchWord(e)}
               >
-
                 <span>🔍</span>
 
                 <input
@@ -605,152 +493,86 @@ function App() {
                   onChange={(e) => setWord(e.target.value)}
                 />
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                >
+                <button type="submit" disabled={loading}>
                   {loading ? "Searching..." : "Search"}
                 </button>
-
               </form>
 
-
-              {/* SUGGESTED WORDS */}
-
               <div className="suggestions">
-
                 <span>Try:</span>
 
-                {["Beautiful", "Knowledge", "Serendipity"].map(
-                  (item) => (
-
-                    <button
-                      key={item}
-                      onClick={() => searchWord(null, item)}
-                    >
-                      {item}
-                    </button>
-
-                  )
-                )}
-
+                {["Beautiful", "Knowledge", "Serendipity"].map((item) => (
+                  <button
+                    type="button"
+                    key={item}
+                    onClick={() => searchWord(null, item)}
+                  >
+                    {item}
+                  </button>
+                ))}
               </div>
-
             </section>
 
-
-            {/* LOADING OVERLAY */}
-
             {loading && (
-
               <div
                 className="loader-overlay"
                 role="status"
                 aria-live="polite"
                 aria-label="Searching for your word"
               >
-
                 <div className="loader-content">
-
-                  <div
-                    className="loader-book"
-                    aria-hidden="true"
-                  >
+                  <div className="loader-book" aria-hidden="true">
                     <span className="book-page"></span>
                     <span className="book-page"></span>
                     <span className="book-spine"></span>
                   </div>
 
-                  <p className="loader-eyebrow">
-                    LEXIFIND DICTIONARY
-                  </p>
-
+                  <p className="loader-eyebrow">LEXIFIND DICTIONARY</p>
                   <h2>Finding your word</h2>
-
                   <p className="loader-message">
                     Exploring meanings, definitions and more...
                   </p>
 
-                  <div
-                    className="loader-progress"
-                    aria-hidden="true"
-                  >
+                  <div className="loader-progress">
                     <span></span>
                   </div>
 
-                  <div
-                    className="loader-dots"
-                    aria-hidden="true"
-                  >
+                  <div className="loader-dots">
                     <span></span>
                     <span></span>
                     <span></span>
                   </div>
-
                 </div>
-
               </div>
-
             )}
 
-
-            {/* ERROR MESSAGE */}
-
-            {error && (
-
-              <div className="error">
-                {error}
-              </div>
-
-            )}
-
+            {error && <div className="error">{error}</div>}
 
             {/* DICTIONARY RESULTS */}
-
             {result && (
-
               <section className="result-card">
-
-
-                {/* WORD HEADER */}
-
                 <div className="word-header">
-
                   <div>
-
-                    <span className="small-label">
-                      WORD DEFINITION
-                    </span>
-
+                    <span className="small-label">WORD DEFINITION</span>
                     <h2>{result.word}</h2>
 
                     <p className="phonetic">
                       {result.phonetic ||
-                        result.phonetics?.find(
-                          (item) => item.text
-                        )?.text ||
+                        result.phonetics?.find((item) => item.text)?.text ||
                         "Pronunciation unavailable"}
                     </p>
-
                   </div>
 
-
-                  {/* WORD ACTIONS */}
-
                   <div className="word-actions">
-
                     <button
                       className="audio-button"
                       onClick={() =>
-                        playAudio(
-                          getAudioUrl(),
-                          result.word
-                        )
+                        playAudio(getAudioUrl(), result.word)
                       }
                       title="Play pronunciation"
                       aria-label="Play pronunciation"
                     >
-                      🔊
+                      <FaVolumeUp />
                     </button>
 
                     <button
@@ -761,121 +583,68 @@ function App() {
                     >
                       {isFavorite ? "♥ Saved" : "♡ Save"}
                     </button>
-
                   </div>
-
                 </div>
-
 
                 <div className="divider"></div>
 
-
-                {/* MEANINGS */}
-
                 {result.meanings?.map((meaning, index) => (
-
                   <div className="meaning" key={index}>
-
                     <span className="part-of-speech">
                       {meaning.partOfSpeech}
                     </span>
 
+                    {meaning.definitions?.map((definition, i) => (
+                      <div className="definition" key={i}>
+                        <div className="definition-number">{i + 1}</div>
 
-                    {/* DEFINITIONS */}
+                        <div>
+                          <p>{definition.definition}</p>
 
-                    {meaning.definitions?.map(
-                      (definition, i) => (
-
-                        <div className="definition" key={i}>
-
-                          <div className="definition-number">
-                            {i + 1}
-                          </div>
-
-                          <div>
-
-                            <p>{definition.definition}</p>
-
-                            {definition.example && (
-
-                              <blockquote>
-                                "{definition.example}"
-                              </blockquote>
-
-                            )}
-
-                          </div>
-
+                          {definition.example && (
+                            <blockquote>
+                              "{definition.example}"
+                            </blockquote>
+                          )}
                         </div>
-
-                      )
-                    )}
-
-
-                    {/* SYNONYMS */}
+                      </div>
+                    ))}
 
                     {meaning.synonyms?.length > 0 && (
-
                       <div className="word-list">
-
                         <strong>Synonyms:</strong>
 
-                        {meaning.synonyms.slice(0, 8).map(
-                          (item) => (
-
-                            <button
-                              key={item}
-                              onClick={() => searchWord(null, item)}
-                            >
-                              {item}
-                            </button>
-
-                          )
-                        )}
-
+                        {meaning.synonyms.slice(0, 8).map((item) => (
+                          <button
+                            key={item}
+                            onClick={() => searchWord(null, item)}
+                          >
+                            {item}
+                          </button>
+                        ))}
                       </div>
-
                     )}
-
-
-                    {/* ANTONYMS */}
 
                     {meaning.antonyms?.length > 0 && (
-
                       <div className="word-list">
-
                         <strong>Antonyms:</strong>
 
-                        {meaning.antonyms.slice(0, 8).map(
-                          (item) => (
-
-                            <button
-                              key={item}
-                              onClick={() => searchWord(null, item)}
-                            >
-                              {item}
-                            </button>
-
-                          )
-                        )}
-
+                        {meaning.antonyms.slice(0, 8).map((item) => (
+                          <button
+                            key={item}
+                            onClick={() => searchWord(null, item)}
+                          >
+                            {item}
+                          </button>
+                        ))}
                       </div>
-
                     )}
-
                   </div>
-
                 ))}
 
-
-                {/* SOURCE */}
-
                 {result.sourceUrls?.length > 0 && (
-
                   <p className="source">
-
                     Source:{" "}
-
                     <a
                       href={result.sourceUrls[0]}
                       target="_blank"
@@ -883,139 +652,87 @@ function App() {
                     >
                       View original source
                     </a>
-
                   </p>
-
                 )}
-
               </section>
-
             )}
 
-
-            {/* BOTTOM INFORMATION CARDS */}
-
+            {/* RECENT SEARCHES AND FAVORITES */}
             <section className="bottom-grid">
-
-
-              {/* RECENT SEARCHES */}
-
               <div className="bottom-card">
-
                 <div className="card-icon">🕘</div>
-
                 <h3>Recent searches</h3>
-
                 <p>Your recently explored words.</p>
 
                 <div className="chip-list">
-
                   {history.length > 0 ? (
-
                     history.map((item) => (
-
                       <button
                         key={item}
                         onClick={() => searchWord(null, item)}
                       >
                         {item}
                       </button>
-
                     ))
-
                   ) : (
-
-                    <span className="empty">
-                      No searches yet.
-                    </span>
-
+                    <span className="empty">No searches yet.</span>
                   )}
-
                 </div>
 
                 {history.length > 0 && (
-
                   <button
                     className="clear-button"
                     onClick={() => setHistory([])}
                   >
                     Clear history
                   </button>
-
                 )}
-
               </div>
 
-
-              {/* FAVORITES */}
-
               <div className="bottom-card">
-
                 <div className="card-icon">❤️</div>
-
                 <h3>Your favorites</h3>
-
                 <p>Words you want to remember.</p>
 
                 <div className="chip-list">
-
                   {favorites.length > 0 ? (
-
                     favorites.map((item) => (
-
                       <button
                         key={item}
                         onClick={() => searchWord(null, item)}
                       >
                         {item}
                       </button>
-
                     ))
-
                   ) : (
-
-                    <span className="empty">
-                      No favorites yet.
-                    </span>
-
+                    <span className="empty">No favorites yet.</span>
                   )}
-
                 </div>
-
               </div>
-
             </section>
-
           </>
-
         )}
-
 
         {/* TRANSLATOR PAGE */}
-
-        {activePage === "translator" && (
-
-          <Translator />
-
-        )}
-
+        {activePage === "translator" && <Translator />}
 
         {/* FOOTER */}
-
         <footer>
-
-          <p>
-            © 2026 LexiFind Dictionary. Keep discovering.
+          <p>© 2026 LexiFind Dictionary. Keep discovering.</p>
+          <p className="developer-credit">
+            Built by{" "}
+            <a
+              href="https://github.com/abdullahalliowe310-create"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Abdullah Alliowe
+            </a>
           </p>
-
         </footer>
-
       </main>
-
     </div>
-
   );
-
 }
 
 export default App;

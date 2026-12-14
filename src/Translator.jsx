@@ -1,43 +1,93 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
+  FaLanguage,
   FaExchangeAlt,
   FaCopy,
-  FaLanguage,
+  FaVolumeUp,
+  FaStop,
   FaArrowRight,
-  FaVolumeUp
+  FaSpinner
 } from "react-icons/fa";
+
+import "./Translator.css";
+
+const languages = [
+  { code: "en", name: "English", voice: "en-US" },
+  { code: "fr", name: "French", voice: "fr-FR" },
+  { code: "es", name: "Spanish", voice: "es-ES" },
+  { code: "de", name: "German", voice: "de-DE" },
+  { code: "it", name: "Italian", voice: "it-IT" },
+  { code: "pt", name: "Portuguese", voice: "pt-PT" },
+  { code: "ar", name: "Arabic", voice: "ar-SA" },
+  { code: "ha", name: "Hausa", voice: "ha" },
+  { code: "yo", name: "Yoruba", voice: "yo" },
+  { code: "ig", name: "Igbo", voice: "ig" },
+  { code: "zh", name: "Chinese", voice: "zh-CN" },
+  { code: "ja", name: "Japanese", voice: "ja-JP" },
+  { code: "ko", name: "Korean", voice: "ko-KR" },
+  { code: "ru", name: "Russian", voice: "ru-RU" },
+  { code: "hi", name: "Hindi", voice: "hi-IN" }
+];
 
 function Translator() {
   const [text, setText] = useState("");
   const [translated, setTranslated] = useState("");
+
   const [from, setFrom] = useState("en");
   const [to, setTo] = useState("fr");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
-  const languages = [
-    { code: "en", name: "English" },
-    { code: "fr", name: "French" },
-    { code: "es", name: "Spanish" },
-    { code: "de", name: "German" },
-    { code: "it", name: "Italian" },
-    { code: "pt", name: "Portuguese" },
-    { code: "ar", name: "Arabic" },
-    { code: "ha", name: "Hausa" },
-    { code: "yo", name: "Yoruba" },
-    { code: "ig", name: "Igbo" },
-    { code: "zh", name: "Chinese" },
-    { code: "ja", name: "Japanese" },
-    { code: "ko", name: "Korean" },
-    { code: "ru", name: "Russian" },
-    { code: "hi", name: "Hindi" }
-  ];
+  const [voices, setVoices] = useState([]);
+  const [speaking, setSpeaking] = useState(false);
+
+  // LOAD AVAILABLE BROWSER VOICES
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) {
+      setError("Your browser does not support text-to-speech.");
+      return;
+    }
+
+    const loadVoices = () => {
+      setVoices(window.speechSynthesis.getVoices());
+    };
+
+    loadVoices();
+
+    window.speechSynthesis.addEventListener(
+      "voiceschanged",
+      loadVoices
+    );
+
+    return () => {
+      window.speechSynthesis.removeEventListener(
+        "voiceschanged",
+        loadVoices
+      );
+
+      window.speechSynthesis.cancel();
+    };
+  }, []);
+
+  // STOP SPEECH
+  const stopSpeaking = () => {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    setSpeaking(false);
+  };
 
   // TRANSLATE TEXT
   const translateText = async (e) => {
     e.preventDefault();
+
+    setError("");
+    setMessage("");
 
     if (!text.trim()) {
       setError("Please enter some text to translate.");
@@ -45,12 +95,17 @@ function Translator() {
     }
 
     if (from === to) {
-      setError("Please select two different languages.");
+      setError("Please choose two different languages.");
       return;
     }
 
+    if (text.length > 500) {
+      setError("Please keep your text under 500 characters.");
+      return;
+    }
+
+    stopSpeaking();
     setLoading(true);
-    setError("");
     setTranslated("");
 
     try {
@@ -64,24 +119,28 @@ function Translator() {
       );
 
       if (!response.ok) {
-        throw new Error(
-          "Translation service is unavailable."
-        );
+        throw new Error("The translation service is unavailable.");
       }
 
       const data = await response.json();
 
-      if (data.responseStatus !== 200) {
+      if (
+        data.responseStatus !== 200 ||
+        !data.responseData?.translatedText
+      ) {
         throw new Error(
-          data.responseDetails ||
-          "Unable to translate this text."
+          data.responseDetails || "Translation could not be completed."
         );
       }
 
-      setTranslated(data.responseData.translatedText);
+      setTranslated(
+        data.responseData.translatedText
+      );
 
     } catch (err) {
-      setError(err.message);
+      setError(
+        err.message || "Something went wrong while translating."
+      );
     } finally {
       setLoading(false);
     }
@@ -89,80 +148,154 @@ function Translator() {
 
   // SWAP LANGUAGES
   const swapLanguages = () => {
-    const previousFrom = from;
+    stopSpeaking();
+
+    const oldText = text;
+    const oldTranslation = translated;
 
     setFrom(to);
-    setTo(previousFrom);
+    setTo(from);
 
-    if (translated) {
-      setText(translated);
-      setTranslated(text);
+    if (oldTranslation) {
+      setText(oldTranslation);
+      setTranslated(oldText);
     }
 
     setError("");
+    setMessage("");
   };
 
   // COPY TRANSLATION
   const copyTranslation = async () => {
+    if (!translated) return;
+
     try {
       await navigator.clipboard.writeText(translated);
+      setMessage("Translation copied successfully!");
       setError("");
     } catch {
-      setError("Unable to copy translation.");
+      setError("Could not copy. Please copy the text manually.");
     }
+  };
+
+  // FIND THE BEST AVAILABLE VOICE
+  const getBestVoice = (languageCode) => {
+    const selectedLanguage = languages.find(
+      (language) => language.code === languageCode
+    );
+
+    const desiredLocale =
+      selectedLanguage?.voice || languageCode;
+
+    // Prefer an exact locale match
+    const exactMatch = voices.find(
+      (voice) =>
+        voice.lang.toLowerCase() === desiredLocale.toLowerCase()
+    );
+
+    if (exactMatch) return exactMatch;
+
+    // Otherwise find a voice with the same language code
+    return voices.find(
+      (voice) =>
+        voice.lang.toLowerCase().startsWith(
+          languageCode.toLowerCase() + "-"
+        )
+    );
   };
 
   // SPEAK TRANSLATION
   const speakTranslation = () => {
-    if (!translated) return;
-
-    if (!("speechSynthesis" in window)) {
-      setError("Speech is not supported by this browser.");
+    if (!translated.trim()) {
+      setError("Translate something before using Listen.");
       return;
     }
 
+    if (!("speechSynthesis" in window)) {
+      setError("Your browser does not support audio speech.");
+      return;
+    }
+
+    if (speaking) {
+      stopSpeaking();
+      return;
+    }
+
+    const selectedVoice = getBestVoice(to);
+
+    if (!selectedVoice) {
+      setError(
+        `No installed speech voice was found for ${
+          languages.find((language) => language.code === to)?.name || to
+        }. Try another language or install a voice for this language on your device.`
+      );
+      return;
+    }
+
+    // Cancel any previous speech
     window.speechSynthesis.cancel();
 
-    const speech = new SpeechSynthesisUtterance(translated);
+    const utterance = new SpeechSynthesisUtterance(
+      translated
+    );
 
-    speech.lang = to;
-    speech.rate = 0.9;
-    speech.pitch = 1;
+    utterance.voice = selectedVoice;
+    utterance.lang = selectedVoice.lang;
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
+    utterance.volume = 1;
 
-    window.speechSynthesis.speak(speech);
-  };
+    utterance.onstart = () => {
+      setSpeaking(true);
+      setError("");
+      setMessage("Playing audio...");
+    };
 
-  // STOP SPEECH
-  const stopSpeech = () => {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    utterance.onend = () => {
+      setSpeaking(false);
+      setMessage("Audio finished.");
+    };
+
+    utterance.onerror = (event) => {
+      setSpeaking(false);
+
+      if (
+        event.error !== "canceled" &&
+        event.error !== "interrupted"
+      ) {
+        setError("Audio could not play. Please try again.");
+      }
+
+      setMessage("");
+    };
+
+    // Speech starts directly from the Listen button click
+    window.speechSynthesis.speak(utterance);
   };
 
   return (
     <section className="translator-page">
 
-      {/* HEADING */}
       <div className="translator-heading">
         <span className="small-label">
-          LANGUAGE TOOLS
+          <FaLanguage /> LANGUAGE TOOLS
         </span>
 
         <h1>Break language barriers.</h1>
 
         <p>
-          Translate words, sentences and phrases
-          into different languages.
+          Translate your words, understand new languages
+          and listen to your translations.
         </p>
       </div>
 
-      {/* TRANSLATOR CARD */}
       <form
         className="translator-card"
         onSubmit={translateText}
       >
 
         {/* LANGUAGE SELECTORS */}
+
         <div className="language-selectors">
 
           <div className="language-select">
@@ -170,12 +303,15 @@ function Translator() {
 
             <select
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                setError("");
+              }}
             >
               {languages.map((language) => (
                 <option
-                  value={language.code}
                   key={language.code}
+                  value={language.code}
                 >
                   {language.name}
                 </option>
@@ -188,6 +324,7 @@ function Translator() {
             className="swap-button"
             onClick={swapLanguages}
             title="Swap languages"
+            aria-label="Swap languages"
           >
             <FaExchangeAlt />
           </button>
@@ -197,12 +334,15 @@ function Translator() {
 
             <select
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setError("");
+              }}
             >
               {languages.map((language) => (
                 <option
-                  value={language.code}
                   key={language.code}
+                  value={language.code}
                 >
                   {language.name}
                 </option>
@@ -212,43 +352,38 @@ function Translator() {
 
         </div>
 
-        {/* TRANSLATION BOXES */}
+        {/* TEXT BOXES */}
+
         <div className="translation-boxes">
 
-          {/* INPUT */}
           <div className="translation-input">
-
             <label>Your text</label>
 
             <textarea
               placeholder="Enter the text you want to translate..."
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                setError("");
+                setMessage("");
+              }}
               maxLength={500}
             />
 
-            <span>
-              {text.length}/500 characters
-            </span>
-
+            <span>{text.length}/500 characters</span>
           </div>
 
-          {/* OUTPUT */}
           <div className="translation-output">
-
             <label>Translation</label>
 
             <div className="translated-content">
-              {translated ? (
-                translated
-              ) : (
+              {translated || (
                 <span className="translation-placeholder">
                   Your translation will appear here...
                 </span>
               )}
             </div>
 
-            {/* ACTION BUTTONS */}
             {translated && (
               <div className="translation-actions">
 
@@ -258,7 +393,7 @@ function Translator() {
                   onClick={copyTranslation}
                 >
                   <FaCopy />
-                  Copy translation
+                  Copy
                 </button>
 
                 <button
@@ -266,16 +401,9 @@ function Translator() {
                   className="speak-button"
                   onClick={speakTranslation}
                 >
-                  <FaVolumeUp />
-                  Listen
-                </button>
+                  {speaking ? <FaStop /> : <FaVolumeUp />}
 
-                <button
-                  type="button"
-                  className="speak-button"
-                  onClick={stopSpeech}
-                >
-                  Stop
+                  {speaking ? "Stop speaking" : "Listen"}
                 </button>
 
               </div>
@@ -285,41 +413,61 @@ function Translator() {
 
         </div>
 
-        {/* ERROR */}
+        {/* STATUS MESSAGES */}
+
         {error && (
           <p className="translator-error">
             {error}
           </p>
         )}
 
+        {message && !error && (
+          <p className="translator-success">
+            {message}
+          </p>
+        )}
+
         {/* TRANSLATE BUTTON */}
+
         <button
           type="submit"
           className="translate-button"
           disabled={loading}
         >
-          {loading ? "Translating..." : "Translate Text"}
-
-          {!loading && <FaArrowRight />}
+          {loading ? (
+            <>
+              <FaSpinner className="spin-icon" />
+              Translating...
+            </>
+          ) : (
+            <>
+              Translate Text
+              <FaArrowRight />
+            </>
+          )}
         </button>
 
       </form>
 
       {/* TIP */}
-      <div className="translator-tip">
 
+      <div className="translator-tip">
         <FaLanguage />
 
         <div>
-          <strong>Language made simple</strong>
+          <strong>Your personal language assistant</strong>
 
           <p>
-            Choose your languages and let LexiFind
-            do the translating.
+            Translate, copy and listen to your translations
+            with LexiFind.
           </p>
         </div>
-
       </div>
+
+      <p className="voice-note">
+        Audio availability depends on the speech voices
+        installed in your browser and device.
+      </p>
 
     </section>
   );
